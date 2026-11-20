@@ -197,15 +197,16 @@ Execute provisioning scripts directly for testing and validation.
 | `--username`   | Username for the operation (required) | -              |
 | `--action`     | Action to perform (grant or revoke)   | `grant`        |
 | `--request-id` | Request ID for tracking               | auto-generated |
-| `--public-key` | SSH public key for authorized keys    | -              |
+| `--ca-public-key` | CA public key for `provisionCAKeys` | -           |
 | `--sudo`       | Grant sudo access                     | `false`        |
 | `--dry-run`    | Log commands but don't execute them   | `false`        |
 
 #### Available Commands for `command`:
 
-- `provisionUser` - Create/remove user accounts
-- `provisionAuthorizedKeys` - Manage SSH authorized keys
+- `provisionUser` - Create user accounts
+- `provisionCAKeys` - Trust the P0 CA for a request, or remove that trust and expire the account
 - `provisionSudo` - Grant/revoke sudo access
+- `provisionSession` - End a user's sessions
 
 ## Usage Examples
 
@@ -265,11 +266,11 @@ p0-ssh-agent command \
   --username testuser \
   --dry-run
 
-# Test SSH key provisioning
+# Test CA key provisioning
 p0-ssh-agent command \
-  --command provisionAuthorizedKeys \
+  --command provisionCAKeys \
   --username testuser \
-  --public-key "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC7..." \
+  --ca-public-key "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..." \
   --dry-run
 
 # Test sudo access

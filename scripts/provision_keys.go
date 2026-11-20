@@ -1,88 +1,17 @@
 package scripts
 
 import (
+	"errors"
 	"fmt"
 	"os/user"
-	"path/filepath"
+	"strings"
 
 	"github.com/sirupsen/logrus"
 )
 
-func ProvisionAuthorizedKeys(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
-	logger.WithFields(logrus.Fields{
-		"username":    req.UserName,
-		"action":      req.Action,
-		"request_id":  req.RequestID,
-		"has_pub_key": req.PublicKey != "" && req.PublicKey != "N/A",
-	}).Info("🔑 Provisioning authorized keys")
-
-	if (req.PublicKey == "" || req.PublicKey == "N/A") && req.Action == "grant" {
-		return ProvisioningResult{
-			Success: true,
-			Message: "No public key provided, skipping authorized keys provisioning",
-		}
-	}
-
-	userInfo, err := user.Lookup(req.UserName)
-	if err != nil {
-		return ProvisioningResult{
-			Success: false,
-			Error:   fmt.Sprintf("user %s not found: %v", req.UserName, err),
-		}
-	}
-
-	authorizedKeysPath := filepath.Join(userInfo.HomeDir, ".ssh", "authorized_keys")
-
-	switch req.Action {
-	case "grant":
-		return grantAuthorizedKey(req.PublicKey, req.RequestID, authorizedKeysPath, req.UserName, logger)
-	case "revoke":
-		return revokeAuthorizedKey(req.RequestID, authorizedKeysPath, logger)
-	default:
-		return ProvisioningResult{
-			Success: false,
-			Error:   "invalid action: must be 'grant' or 'revoke'",
-		}
-	}
-}
-
-func grantAuthorizedKey(publicKey, requestID, authorizedKeysPath, username string, logger *logrus.Logger) ProvisioningResult {
-	logger.WithFields(logrus.Fields{
-		"path":       authorizedKeysPath,
-		"username":   username,
-		"request_id": requestID,
-	}).Debug("Granting SSH key access")
-
-	result := ensureContentInFile(publicKey, requestID, authorizedKeysPath, "600", username, logger)
-	if !result.Success {
-		return result
-	}
-
-	return ProvisioningResult{
-		Success: true,
-		Message: fmt.Sprintf("SSH public key added to %s successfully", authorizedKeysPath),
-	}
-}
-
-func revokeAuthorizedKey(requestID, authorizedKeysPath string, logger *logrus.Logger) ProvisioningResult {
-	logger.WithFields(logrus.Fields{
-		"path":       authorizedKeysPath,
-		"request_id": requestID,
-	}).Debug("Revoking SSH key access")
-
-	result := removeContentFromFile(requestID, authorizedKeysPath, logger)
-	if !result.Success {
-		return result
-	}
-
-	return ProvisioningResult{
-		Success: true,
-		Message: fmt.Sprintf("SSH public key removed from %s successfully", authorizedKeysPath),
-	}
-}
-
-// ProvisionCAKeys provisions CA public keys with cert-authority and principals parameters.
-func ProvisionCAKeys(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
+// ProvisionCAKeys trusts the P0 CA for one request in the user's key files,
+// or removes that trust and expires the account.
+func (n Node) ProvisionCAKeys(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
 	logger.WithFields(logrus.Fields{
 		"username":   req.UserName,
 		"action":     req.Action,
@@ -90,71 +19,95 @@ func ProvisionCAKeys(req ProvisioningRequest, logger *logrus.Logger) Provisionin
 		"has_ca_key": req.CAPublicKey != "" && req.CAPublicKey != "N/A",
 	}).Info("🔐 Provisioning CA keys")
 
-	if (req.CAPublicKey == "" || req.CAPublicKey == "N/A") && req.Action == "grant" {
-		return ProvisioningResult{
-			Success: false,
-			Message: "No CA public key provided, skipping CA keys provisioning",
-		}
+	if !isValidUsername(req.UserName) {
+		return failure("invalid username format: must match ^[a-z][-a-z0-9_]*$")
 	}
-
-	userInfo, err := user.Lookup(req.UserName)
-	if err != nil {
-		return ProvisioningResult{
-			Success: false,
-			Error:   fmt.Sprintf("user %s not found: %v", req.UserName, err),
-		}
+	if err := validateRequestID(req.RequestID); err != nil {
+		return failure(err.Error())
 	}
-
-	authorizedKeysPath := filepath.Join(userInfo.HomeDir, ".ssh", "authorized_keys")
 
 	switch req.Action {
 	case "grant":
-		return grantCAKey(req.CAPublicKey, req.RequestID, authorizedKeysPath, req.UserName, logger)
+		return n.grantCAKey(req, logger)
 	case "revoke":
-		return revokeCAKey(req.RequestID, authorizedKeysPath, logger)
+		return n.revokeCAKey(req, logger)
 	default:
-		return ProvisioningResult{
-			Success: false,
-			Error:   "invalid action: must be 'grant' or 'revoke'",
+		return failure("invalid action: must be 'grant' or 'revoke'")
+	}
+}
+
+func (n Node) grantCAKey(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
+	if err := validateCAKeyLine(req.CAPublicKey); err != nil {
+		return failure(err.Error())
+	}
+
+	u, err := n.LookupUser(req.UserName)
+	if err != nil {
+		return failure(fmt.Sprintf("user %s not found: %v", req.UserName, err))
+	}
+
+	add := p0Entry{requestID: req.RequestID, caKey: req.CAPublicKey}
+	keep := func(e p0Entry) bool {
+		return e.requestID != req.RequestID && sameKey(e.caKey, req.CAPublicKey)
+	}
+	files, err := n.rewriteKeyFiles(u, keep, &add)
+	if err != nil {
+		return failure(err.Error())
+	}
+
+	if _, err := n.Run(nil, "chage", "-E", "-1", u.Username); err != nil {
+		return failure(fmt.Sprintf("failed to clear the account expiry of %s: %v", u.Username, err))
+	}
+
+	logger.WithFields(logrus.Fields{
+		"username":   u.Username,
+		"request_id": req.RequestID,
+		"rewritten":  files,
+	}).Info("CA key granted")
+	return ProvisioningResult{
+		Success: true,
+		Message: fmt.Sprintf("CA public key trusted for request %s", req.RequestID),
+	}
+}
+
+// revokeCAKey expires the account first, so the user can't log in even when a
+// key file can't be cleaned. Any failure fails the revoke.
+func (n Node) revokeCAKey(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
+	u, err := n.LookupUser(req.UserName)
+	if err != nil {
+		var unknown user.UnknownUserError
+		if errors.As(err, &unknown) {
+			return ProvisioningResult{
+				Success: true,
+				Message: fmt.Sprintf("user %s does not exist, nothing to revoke", req.UserName),
+			}
 		}
+		return failure(fmt.Sprintf("failed to look up user %s: %v", req.UserName, err))
 	}
-}
 
-func grantCAKey(caPublicKey, requestID, authorizedKeysPath, username string, logger *logrus.Logger) ProvisioningResult {
+	var errs []error
+	if _, err := n.Run(nil, "chage", "-E", "0", u.Username); err != nil {
+		errs = append(errs, fmt.Errorf("failed to expire the account %s: %w", u.Username, err))
+	}
+
+	keep := func(e p0Entry) bool { return e.requestID != req.RequestID }
+	files, err := n.rewriteKeyFiles(u, keep, nil)
+	if err != nil {
+		errs = append(errs, err)
+	}
+
+	if err := errors.Join(errs...); err != nil {
+		return failure(err.Error())
+	}
+
 	logger.WithFields(logrus.Fields{
-		"path":       authorizedKeysPath,
-		"username":   username,
-		"request_id": requestID,
-	}).Debug("Granting CA key access")
-
-	// Format CA key with cert-authority and principals parameters
-	caKeyEntry := fmt.Sprintf("cert-authority,principals=\"%s\" %s", username, caPublicKey)
-
-	result := ensureContentInFile(caKeyEntry, requestID, authorizedKeysPath, "600", username, logger)
-	if !result.Success {
-		return result
-	}
-
+		"username":   u.Username,
+		"request_id": req.RequestID,
+		"rewritten":  files,
+	}).Info("CA key revoked and account expired")
 	return ProvisioningResult{
 		Success: true,
-		Message: fmt.Sprintf("CA public key added to %s successfully with %s", authorizedKeysPath, caKeyEntry),
-	}
-}
-
-func revokeCAKey(requestID, authorizedKeysPath string, logger *logrus.Logger) ProvisioningResult {
-	logger.WithFields(logrus.Fields{
-		"path":       authorizedKeysPath,
-		"request_id": requestID,
-	}).Debug("Revoking CA key access")
-
-	result := removeContentFromFile(requestID, authorizedKeysPath, logger)
-	if !result.Success {
-		return result
-	}
-
-	return ProvisioningResult{
-		Success: true,
-		Message: fmt.Sprintf("CA public key removed from %s successfully", authorizedKeysPath),
+		Message: fmt.Sprintf("CA public key removed for request %s and account %s expired", req.RequestID, u.Username),
 	}
 }
 
@@ -167,10 +120,14 @@ func ValidateCAPublicKey(caPublicKey string) error {
 	// Basic validation - should start with key type
 	validPrefixes := []string{"ssh-rsa", "ssh-ed25519", "ecdsa-sha2-", "ssh-dss"}
 	for _, prefix := range validPrefixes {
-		if len(caPublicKey) > len(prefix) && caPublicKey[:len(prefix)] == prefix {
+		if strings.HasPrefix(caPublicKey, prefix) && len(caPublicKey) > len(prefix) {
 			return nil
 		}
 	}
 
 	return fmt.Errorf("CA public key does not appear to be a valid SSH public key")
+}
+
+func failure(message string) ProvisioningResult {
+	return ProvisioningResult{Success: false, Error: message}
 }

@@ -51,7 +51,9 @@ type SetClientIDRequest struct {
 
 type RegistrationRequest struct {
 	Hostname             string            `json:"hostname"`
+	FQDN                 string            `json:"fqdn,omitempty"`
 	PublicIP             string            `json:"publicIp"`
+	PrivateIPs           []string          `json:"privateIps,omitempty"`
 	Fingerprint          string            `json:"fingerprint"`
 	FingerprintPublicKey string            `json:"fingerprintPublicKey"`
 	JWKPublicKey         map[string]string `json:"jwkPublicKey"`

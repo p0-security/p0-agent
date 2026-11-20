@@ -1,17 +1,16 @@
 package scripts
 
 import (
+	"errors"
 	"fmt"
-	"os/exec"
 	"os/user"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/sirupsen/logrus"
 )
 
-func ProvisionSession(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
+func (n Node) ProvisionSession(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
 	logger.WithFields(logrus.Fields{
 		"username":   req.UserName,
 		"action":     req.Action,
@@ -19,93 +18,44 @@ func ProvisionSession(req ProvisioningRequest, logger *logrus.Logger) Provisioni
 	}).Info("🔌 Provisioning SSH session")
 
 	if !isValidUsername(req.UserName) {
-		return ProvisioningResult{
-			Success: false,
-			Error:   "invalid username format: must match ^[a-z][-a-z0-9_]*$",
-		}
+		return failure("invalid username format: must match ^[a-z][-a-z0-9_]*$")
 	}
 
 	if req.Action != "revoke" {
-		return ProvisioningResult{
-			Success: false,
-			Error:   "ProvisionSession only supports 'revoke' action to terminate SSH connections",
-		}
+		return failure("ProvisionSession only supports 'revoke' action to terminate SSH connections")
 	}
 
-	return killUserSSHConnections(req.UserName, logger)
+	return n.killUserSessions(req.UserName, logger)
 }
 
-func killUserSSHConnections(username string, logger *logrus.Logger) ProvisioningResult {
+// killUserSessions ends every process the user runs. It fails when any are
+// still running afterwards.
+func (n Node) killUserSessions(username string, logger *logrus.Logger) ProvisioningResult {
 	logger.WithField("username", username).Info("🔍 Terminating all user sessions and processes")
 
-	// Method 1: Try systemd user slice termination first (most effective on systemd systems)
-	terminated := false
-	if commandExists("systemctl") {
-		logger.Debug("Attempting to terminate user slice via systemctl")
-		cmd := exec.Command("sudo", "systemctl", "kill", fmt.Sprintf("user-%s.slice", username))
-		if err := cmd.Run(); err != nil {
-			logger.WithError(err).Debug("Failed to kill user slice, falling back to process-level termination")
-		} else {
-			logger.Info("User slice terminated via systemctl")
-			terminated = true
-		}
-	}
-
-	// Method 2: Get user ID and find all processes owned by the user
-	userInfo, err := user.Lookup(username)
+	u, err := n.LookupUser(username)
 	if err != nil {
-		return ProvisioningResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to lookup user %s: %v", username, err),
-		}
-	}
-
-	// Find all processes owned by the user using pgrep
-	cmd := exec.Command("pgrep", "-u", userInfo.Uid)
-	output, err := cmd.Output()
-	if err != nil {
-		// No processes found is not an error
-		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
-			logger.WithField("username", username).Info("ℹ️ No active processes found for user")
-			if terminated {
-				return ProvisioningResult{
-					Success: true,
-					Message: fmt.Sprintf("Successfully terminated user slice for %s", username),
-				}
-			}
+		var unknown user.UnknownUserError
+		if errors.As(err, &unknown) {
 			return ProvisioningResult{
 				Success: true,
-				Message: fmt.Sprintf("No active processes found for user %s", username),
+				Message: fmt.Sprintf("user %s does not exist, no sessions to end", username),
 			}
 		}
-		return ProvisioningResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to find user processes: %v", err),
-		}
+		return failure(fmt.Sprintf("failed to look up user %s: %v", username, err))
 	}
 
-	if len(output) == 0 {
-		logger.WithField("username", username).Info("ℹ️ No active processes found for user")
-		return ProvisioningResult{
-			Success: true,
-			Message: fmt.Sprintf("No active processes found for user %s", username),
-		}
+	// On systemd nodes this ends the user's sessions and services in one go.
+	// Nodes without systemd fall through to the signals below.
+	if _, err := n.Run(nil, "systemctl", "kill", fmt.Sprintf("user-%s.slice", username)); err != nil {
+		logger.WithError(err).Debug("Failed to kill user slice, falling back to process-level termination")
 	}
 
-	// Parse PIDs
-	pidLines := strings.Split(strings.TrimSpace(string(output)), "\n")
-	var validPids []string
-	for _, pidStr := range pidLines {
-		pidStr = strings.TrimSpace(pidStr)
-		if pidStr != "" {
-			if _, err := strconv.Atoi(pidStr); err == nil {
-				validPids = append(validPids, pidStr)
-			}
-		}
+	pids, err := n.userProcesses(u)
+	if err != nil {
+		return failure(err.Error())
 	}
-
-	if len(validPids) == 0 {
-		logger.WithField("username", username).Info("ℹ️ No valid PIDs found for user")
+	if len(pids) == 0 {
 		return ProvisioningResult{
 			Success: true,
 			Message: fmt.Sprintf("No active processes found for user %s", username),
@@ -114,48 +64,41 @@ func killUserSSHConnections(username string, logger *logrus.Logger) Provisioning
 
 	logger.WithFields(logrus.Fields{
 		"username":  username,
-		"pid_count": len(validPids),
-		"pids":      strings.Join(validPids, ","),
+		"pid_count": len(pids),
+		"pids":      strings.Join(pids, ","),
 	}).Info("🎯 Found user processes to terminate")
 
-	// Kill processes gracefully first (SIGTERM)
-	cmd = exec.Command("sudo", "pkill", "-TERM", "-u", userInfo.Uid)
-	if err := cmd.Run(); err != nil {
+	if _, err := n.Run(nil, "pkill", "-TERM", "-u", u.Uid); err != nil {
 		logger.WithError(err).Debug("SIGTERM failed, trying SIGKILL")
 	} else {
-		logger.Debug("Sent SIGTERM to user processes")
-		// Give processes a moment to terminate gracefully
-		time.Sleep(2 * time.Second)
+		time.Sleep(n.GracePeriod)
+	}
+	if _, err := n.Run(nil, "pkill", "-KILL", "-u", u.Uid); err != nil {
+		logger.WithError(err).Debug("SIGKILL failed, processes may have already terminated")
 	}
 
-	// Force kill remaining processes (SIGKILL)
-	cmd = exec.Command("sudo", "pkill", "-KILL", "-u", userInfo.Uid)
-	if err := cmd.Run(); err != nil {
-		logger.WithError(err).Debug("SIGKILL failed - processes may have already terminated")
-	} else {
-		logger.Debug("Sent SIGKILL to remaining user processes")
+	remaining, err := n.userProcesses(u)
+	if err != nil {
+		return failure(err.Error())
+	}
+	if len(remaining) > 0 {
+		return failure(fmt.Sprintf("%d processes of user %s are still running: %s", len(remaining), username, strings.Join(remaining, ",")))
 	}
 
-	// Verify termination by checking if processes still exist
-	cmd = exec.Command("pgrep", "-u", userInfo.Uid)
-	if err := cmd.Run(); err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
-			logger.WithFields(logrus.Fields{
-				"username":         username,
-				"terminated_count": len(validPids),
-			}).Info("✅ All user processes terminated successfully")
-
-			return ProvisioningResult{
-				Success: true,
-				Message: fmt.Sprintf("Successfully terminated %d processes for user %s", len(validPids), username),
-			}
-		}
-	}
-
-	// Some processes may still be running, but we've done our best
-	logger.WithField("username", username).Warn("Some processes may still be running, but termination signals were sent")
 	return ProvisioningResult{
 		Success: true,
-		Message: fmt.Sprintf("Termination signals sent to %d processes for user %s", len(validPids), username),
+		Message: fmt.Sprintf("Successfully terminated %d processes for user %s", len(pids), username),
 	}
+}
+
+func (n Node) userProcesses(u *user.User) ([]string, error) {
+	out, err := n.Run(nil, "pgrep", "-u", u.Uid)
+	if exitCode(err) == 1 {
+		// pgrep exits 1 when nothing matches.
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to list processes of user %s: %w", u.Username, err)
+	}
+	return strings.Fields(string(out)), nil
 }

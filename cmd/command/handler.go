@@ -13,13 +13,13 @@ import (
 
 func NewCommandCommand(verbose *bool, configPath *string) *cobra.Command {
 	var (
-		command   string
-		userName  string
-		action    string
-		requestID string
-		publicKey string
-		sudo      bool
-		dryRun    bool
+		command     string
+		userName    string
+		action      string
+		requestID   string
+		caPublicKey string
+		sudo        bool
+		dryRun      bool
 	)
 
 	cmd := &cobra.Command{
@@ -31,16 +31,16 @@ without needing a full P0 backend connection.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runCommand(
 				*verbose,
-				command, userName, action, requestID, publicKey, sudo, dryRun,
+				command, userName, action, requestID, caPublicKey, sudo, dryRun,
 			)
 		},
 	}
 
-	cmd.Flags().StringVar(&command, "command", "", "Command to execute (provisionUser, provisionAuthorizedKeys, provisionSudo, provisionSession)")
+	cmd.Flags().StringVar(&command, "command", "", "Command to execute (provisionUser, provisionCAKeys, provisionSudo, provisionSession)")
 	cmd.Flags().StringVar(&userName, "username", "", "Username for the operation")
 	cmd.Flags().StringVar(&action, "action", "grant", "Action to perform (grant or revoke)")
 	cmd.Flags().StringVar(&requestID, "request-id", "", "Request ID for tracking (auto-generated if empty)")
-	cmd.Flags().StringVar(&publicKey, "public-key", "", "SSH public key for authorized keys operations")
+	cmd.Flags().StringVar(&caPublicKey, "ca-public-key", "", "CA public key for provisionCAKeys grants")
 	cmd.Flags().BoolVar(&sudo, "sudo", false, "Grant sudo access")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Log commands but don't execute them (safe testing mode)")
 
@@ -52,7 +52,7 @@ without needing a full P0 backend connection.`,
 
 func runCommand(
 	verbose bool,
-	command, userName, action, requestID, publicKey string, sudo, dryRun bool,
+	command, userName, action, requestID, caPublicKey string, sudo, dryRun bool,
 ) error {
 	logger := logrus.New()
 	if verbose {
@@ -72,15 +72,15 @@ func runCommand(
 		"request_id": requestID,
 		"sudo":       sudo,
 		"dry_run":    dryRun,
-		"has_key":    publicKey != "",
+		"has_ca_key": caPublicKey != "",
 	}).Info("🧪 Executing provisioning command")
 
 	req := scripts.ProvisioningRequest{
-		UserName:  userName,
-		Action:    action,
-		RequestID: requestID,
-		PublicKey: publicKey,
-		Sudo:      sudo,
+		UserName:    userName,
+		Action:      action,
+		RequestID:   requestID,
+		CAPublicKey: caPublicKey,
+		Sudo:        sudo,
 	}
 
 	fmt.Println("📋 Provisioning Request:")
