@@ -2,14 +2,13 @@ package scripts
 
 import (
 	"fmt"
-	"os/user"
 
 	"github.com/sirupsen/logrus"
 
 	"p0-ssh-agent/internal/osplugins"
 )
 
-func ProvisionUser(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
+func (n Node) ProvisionUser(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
 	logger.WithFields(logrus.Fields{
 		"username":   req.UserName,
 		"action":     req.Action,
@@ -25,7 +24,7 @@ func ProvisionUser(req ProvisioningRequest, logger *logrus.Logger) ProvisioningR
 
 	switch req.Action {
 	case "grant":
-		return ensureUserExists(req, logger)
+		return n.ensureUserExists(req, logger)
 	case "revoke":
 		return ProvisioningResult{
 			Success: true,
@@ -39,8 +38,8 @@ func ProvisionUser(req ProvisioningRequest, logger *logrus.Logger) ProvisioningR
 	}
 }
 
-func ensureUserExists(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
-	if _, err := user.Lookup(req.UserName); err == nil {
+func (n Node) ensureUserExists(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
+	if _, err := n.LookupUser(req.UserName); err == nil {
 		logger.WithField("username", req.UserName).Debug("User already exists")
 		return ProvisioningResult{
 			Success: true,

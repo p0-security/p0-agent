@@ -341,6 +341,8 @@ func CreateRegistrationRequestWithOptions(keyPath, customHostname string, labels
 	}
 
 	publicIP := GetPublicIP(logger)
+	fqdn := GetFQDN(logger)
+	privateIPs := GetPrivateIPs(logger)
 	fingerprint := GetMachineFingerprint(logger)
 	fingerprintPublicKey := GetMachinePublicKey(logger)
 
@@ -351,7 +353,9 @@ func CreateRegistrationRequestWithOptions(keyPath, customHostname string, labels
 
 	request := &types.RegistrationRequest{
 		Hostname:             hostname,
+		FQDN:                 fqdn,
 		PublicIP:             publicIP,
+		PrivateIPs:           privateIPs,
 		Fingerprint:          fingerprint,
 		FingerprintPublicKey: fingerprintPublicKey,
 		JWKPublicKey:         jwkPublicKey,
@@ -361,6 +365,8 @@ func CreateRegistrationRequestWithOptions(keyPath, customHostname string, labels
 
 	logger.WithFields(logrus.Fields{
 		"hostname":    hostname,
+		"fqdn":        fqdn,
+		"privateIPs":  privateIPs,
 		"labels":      labels,
 		"labelsCount": len(labels),
 	}).Debug("Registration request created successfully")

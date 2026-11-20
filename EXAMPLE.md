@@ -21,7 +21,7 @@ Where `{clientId}` follows the format above.
 The P0 SSH Agent supports the following provisioning commands:
 
 - `provisionUser` - Create and manage user accounts
-- `provisionAuthorizedKeys` - Manage SSH authorized keys
+- `provisionCAKeys` - Trust the P0 CA for a request, or remove that trust and expire the account
 - `provisionSudo` - Manage sudo access permissions
 - `provisionSession` - Terminate SSH sessions (revoke only)
 
@@ -35,8 +35,8 @@ All provisioning requests support these parameters:
 
 - `userName` (string, required) - Target username (format: `^[a-z][-a-z0-9_]*$`)
 - `action` (string, required) - Either "grant" or "revoke"
-- `requestId` (string, required) - P0 access request identifier for tracking
-- `publicKey` (string, optional) - SSH public key for authorized keys operations (required for grant actions, not required for revoke)
+- `requestId` (string, required) - P0 access request identifier (letters, digits, `-` and `_`)
+- `caPublicKey` (string, optional) - P0 CA public key (required for `provisionCAKeys` grants, not used for revoke)
 - `sudo` (boolean, optional) - Whether to grant sudo access
 
 ## Example Requests
@@ -66,19 +66,19 @@ curl -v "http://localhost:8081/client/my-org:12345678-1234-5678-9abc-123456789de
   }'
 ```
 
-### 3. Add SSH Public Key
+### 3. Trust the P0 CA
 
-Add SSH public key to user's authorized_keys:
+Trust certificates the P0 CA signs for this request. The agent writes `cert-authority,principals="<request id>" <CA public key>` into the user's key file, as the user, and keeps only P0's lines in every key file sshd reads in the user's home:
 
 ```bash
 curl -v "http://localhost:8081/client/my-org:12345678-1234-5678-9abc-123456789def:ssh" \
   -H "Content-Type: application/json" \
   -d '{
-    "command": "provisionAuthorizedKeys",
+    "command": "provisionCAKeys",
     "userName": "testuser",
     "action": "grant",
     "requestId": "req-12345",
-    "publicKey": "ssh-ed25519 AAAAC3Nz... user@example.com"
+    "caPublicKey": "ssh-ed25519 AAAAC3Nz... p0-ca"
   }'
 ```
 
@@ -98,22 +98,22 @@ curl -v "http://localhost:8081/client/my-org:12345678-1234-5678-9abc-123456789de
   }'
 ```
 
-### 5. Revoke SSH Key Access
+### 5. Revoke CA Trust
 
-Remove SSH key from user's authorized_keys using the original request ID (public key not required):
+Remove the request's line from the user's key files and expire the account (`chage -E 0`). The next grant clears the expiry:
 
 ```bash
 curl -v "http://localhost:8081/client/my-org:12345678-1234-5678-9abc-123456789def:ssh" \
   -H "Content-Type: application/json" \
   -d '{
-    "command": "provisionAuthorizedKeys",
+    "command": "provisionCAKeys",
     "userName": "testuser",
     "action": "revoke",
     "requestId": "req-12345"
   }'
 ```
 
-**Note:** Revoke operations use the `requestId` to identify which SSH key to remove, so the `publicKey` parameter is not required.
+**Note:** Revoke removes only the entries for `requestId`. Other requests' entries stay. A revoke that can't remove access fails.
 
 ### 6. Revoke Sudo Access
 
@@ -162,11 +162,11 @@ curl -v "http://localhost:8081/client/my-org:12345678-1234-5678-9abc-123456789de
     "requestId": "req-lockout-001"
   }'
 
-# 2. Remove SSH key access
+# 2. Remove CA trust and expire the account
 curl -v "http://localhost:8081/client/my-org:12345678-1234-5678-9abc-123456789def:ssh" \
   -H "Content-Type: application/json" \
   -d '{
-    "command": "provisionAuthorizedKeys",
+    "command": "provisionCAKeys",
     "userName": "compromised-user",
     "action": "revoke",
     "requestId": "req-lockout-002"
@@ -224,18 +224,18 @@ You can also test the provisioning scripts locally using the built-in command to
   --request-id test-001 \
   --dry-run
 
-# Test SSH key provisioning (grant - requires public key)
+# Test CA key provisioning (grant - requires the CA public key)
 ./dist/p0-ssh-agent command \
-  --command provisionAuthorizedKeys \
+  --command provisionCAKeys \
   --username testuser \
   --action grant \
   --request-id test-002 \
-  --public-key "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQC7W7Z8bF2Q9rK3pP1F7Xa8L5..." \
+  --ca-public-key "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... p0-ca" \
   --dry-run
 
-# Test SSH key revocation (no public key needed)
+# Test CA key revocation (no CA key needed)
 ./dist/p0-ssh-agent command \
-  --command provisionAuthorizedKeys \
+  --command provisionCAKeys \
   --username testuser \
   --action revoke \
   --request-id test-002 \
@@ -270,7 +270,7 @@ The agent supports dry-run mode to test commands without making actual changes:
 ## Security Notes
 
 - All provisioning operations require the agent to run with sudo privileges
-- SSH keys are managed with proper file permissions (600)
+- Key files are read and written as the user, never as root, with permissions 600. A symlinked key file is refused
 - Sudo rules are stored in a separate file (`/etc/sudoers-p0`) with proper permissions (440)
 - Request IDs provide audit trails for tracking access grants and revocations
 - Username validation prevents privilege escalation through malicious usernames
@@ -328,7 +328,7 @@ CLIENT_ID="my-org:12345678-1234-5678-9abc-123456789def:ssh"
 BASE_URL="http://localhost:8081/client/$CLIENT_ID"
 USERNAME="deployment-user"
 REQUEST_ID="req-deploy-$(date +%s)"
-PUBLIC_KEY="ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQC7W7Z8bF2Q9rK3pP1F7Xa8L5... deploy@example.com"
+CA_PUBLIC_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... p0-ca"
 
 echo "Creating user..."
 curl -s "$BASE_URL" \
@@ -340,15 +340,15 @@ curl -s "$BASE_URL" \
     \"requestId\": \"$REQUEST_ID\"
   }" | jq '.'
 
-echo "Adding SSH key..."
+echo "Trusting the P0 CA..."
 curl -s "$BASE_URL" \
   -H "Content-Type: application/json" \
   -d "{
-    \"command\": \"provisionAuthorizedKeys\",
+    \"command\": \"provisionCAKeys\",
     \"userName\": \"$USERNAME\",
     \"action\": \"grant\",
     \"requestId\": \"$REQUEST_ID\",
-    \"publicKey\": \"$PUBLIC_KEY\"
+    \"caPublicKey\": \"$CA_PUBLIC_KEY\"
   }" | jq '.'
 
 echo "User provisioned successfully!"
