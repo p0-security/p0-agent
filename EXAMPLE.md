@@ -38,6 +38,7 @@ All provisioning requests support these parameters:
 - `requestId` (string, required) - P0 access request identifier (letters, digits, `-` and `_`)
 - `caPublicKey` (string, optional) - P0 CA public key (required for `provisionCAKeys` grants, not used for revoke)
 - `sudo` (boolean, optional) - Whether to grant sudo access
+- `runAsUser` (string, optional) - Account the user may switch to, on `provisionCAKeys` and `provisionSudo` grants (see `scripts/README.md`)
 
 ## Example Requests
 

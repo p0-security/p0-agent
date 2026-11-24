@@ -198,6 +198,7 @@ Execute provisioning scripts directly for testing and validation.
 | `--action`     | Action to perform (grant or revoke)   | `grant`        |
 | `--request-id` | Request ID for tracking               | auto-generated |
 | `--ca-public-key` | CA public key for `provisionCAKeys` | -           |
+| `--run-as`     | Run-as user for `provisionCAKeys` and `provisionSudo` grants | - |
 | `--sudo`       | Grant sudo access                     | `false`        |
 | `--dry-run`    | Log commands but don't execute them   | `false`        |
 

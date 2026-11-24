@@ -53,10 +53,17 @@ func newTestNode(t *testing.T) *testNode {
 	tn.Node = Node{
 		Root: root,
 		LookupUser: func(name string) (*user.User, error) {
-			if name != testUser {
-				return nil, user.UnknownUserError(name)
+			switch name {
+			case testUser:
+				return &user.User{Username: testUser, Uid: "65536", Gid: "65536", HomeDir: testHome}, nil
+			// Run-as targets. Nothing may ever run as them, so runAsUser
+			// fails the test if it is asked to.
+			case "deploy":
+				return &user.User{Username: "deploy", Uid: "65537", Gid: "65537", HomeDir: "/home/deploy"}, nil
+			case "root":
+				return &user.User{Username: "root", Uid: "0", Gid: "0", HomeDir: "/root"}, nil
 			}
-			return &user.User{Username: testUser, Uid: "65536", Gid: "65536", HomeDir: testHome}, nil
+			return nil, user.UnknownUserError(name)
 		},
 		Run:   tn.runAsRoot,
 		RunAs: tn.runAsUser,
