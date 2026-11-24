@@ -22,8 +22,11 @@ A comprehensive SSH access management tool for on-premises nodes that connects t
 The setup process for P0 SSH Agent:
 
 ```bash
-# 1. Download the binary
-wget https://releases.p0.com/p0-ssh-agent/latest/p0-ssh-agent-linux-amd64
+# 1. Download the binary from GitHub Releases and check it
+#    (use p0-ssh-agent-linux-arm64 on arm64 nodes)
+wget https://github.com/p0-security/p0-agent/releases/latest/download/p0-ssh-agent-linux-amd64
+wget https://github.com/p0-security/p0-agent/releases/latest/download/checksums.txt
+sha256sum --ignore-missing -c checksums.txt
 chmod +x p0-ssh-agent-linux-amd64
 mv p0-ssh-agent-linux-amd64 p0-ssh-agent
 
