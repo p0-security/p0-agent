@@ -28,17 +28,17 @@ func NewVersionCommand() *cobra.Command {
 	}
 }
 
-// GetVersion returns the current version
+// GetVersion returns the current version.
 func GetVersion() string {
 	return version
 }
 
-// GetBuildTime returns the build time
+// GetBuildTime returns the build time.
 func GetBuildTime() string {
 	return buildTime
 }
 
-// GetGitCommit returns the git commit hash
+// GetGitCommit returns the git commit hash.
 func GetGitCommit() string {
 	return gitCommit
 }

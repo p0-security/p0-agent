@@ -81,7 +81,7 @@ func revokeAuthorizedKey(requestID, authorizedKeysPath string, logger *logrus.Lo
 	}
 }
 
-// ProvisionCAKeys provisions CA public keys with cert-authority and principals parameters
+// ProvisionCAKeys provisions CA public keys with cert-authority and principals parameters.
 func ProvisionCAKeys(req ProvisioningRequest, logger *logrus.Logger) ProvisioningResult {
 	logger.WithFields(logrus.Fields{
 		"username":   req.UserName,
@@ -158,7 +158,7 @@ func revokeCAKey(requestID, authorizedKeysPath string, logger *logrus.Logger) Pr
 	}
 }
 
-// ValidateCAPublicKey validates that a CA public key is properly formatted
+// ValidateCAPublicKey validates that a CA public key is properly formatted.
 func ValidateCAPublicKey(caPublicKey string) error {
 	if caPublicKey == "" {
 		return fmt.Errorf("CA public key cannot be empty")

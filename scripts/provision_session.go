@@ -113,9 +113,9 @@ func killUserSSHConnections(username string, logger *logrus.Logger) Provisioning
 	}
 
 	logger.WithFields(logrus.Fields{
-		"username": username,
+		"username":  username,
 		"pid_count": len(validPids),
-		"pids": strings.Join(validPids, ","),
+		"pids":      strings.Join(validPids, ","),
 	}).Info("🎯 Found user processes to terminate")
 
 	// Kill processes gracefully first (SIGTERM)
@@ -141,7 +141,7 @@ func killUserSSHConnections(username string, logger *logrus.Logger) Provisioning
 	if err := cmd.Run(); err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
 			logger.WithFields(logrus.Fields{
-				"username": username,
+				"username":         username,
 				"terminated_count": len(validPids),
 			}).Info("✅ All user processes terminated successfully")
 

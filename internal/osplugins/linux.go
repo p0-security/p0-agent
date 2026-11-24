@@ -12,7 +12,7 @@ import (
 
 type LinuxPlugin struct{}
 
-// NewLinuxPlugin creates a new Linux plugin instance
+// NewLinuxPlugin creates a new Linux plugin instance.
 func NewLinuxPlugin() *LinuxPlugin {
 	return &LinuxPlugin{}
 }
@@ -25,7 +25,7 @@ func (p *LinuxPlugin) GetName() string {
 	return "linux"
 }
 
-// Detect always returns true as Linux is the fallback
+// Detect always returns true as Linux is the fallback.
 func (p *LinuxPlugin) Detect() bool {
 	return true // Linux plugin is the fallback for all non-NixOS systems
 }

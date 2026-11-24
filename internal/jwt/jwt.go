@@ -163,8 +163,8 @@ func (m *Manager) checkDirectoryPermissions(path string) error {
 	if err != nil {
 		return fmt.Errorf("directory %s is not writable: %w (try: chmod 755 %s)", path, err, path)
 	}
-	file.Close()
-	os.Remove(testFile)
+	_ = file.Close()
+	_ = os.Remove(testFile)
 
 	return nil
 }

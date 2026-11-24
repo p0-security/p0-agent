@@ -41,11 +41,9 @@ func (c *Config) GetClientID() string {
 	return c.OrgID + ":" + c.HostID + ":ssh"
 }
 
-
 func (c *Config) GetHeartbeatInterval() time.Duration {
 	return time.Duration(c.HeartbeatIntervalSeconds) * time.Second
 }
-
 
 type SetClientIDRequest struct {
 	ClientID string `json:"clientId"`
@@ -60,4 +58,3 @@ type RegistrationRequest struct {
 	Labels               []string          `json:"labels,omitempty"`
 	Timestamp            string            `json:"timestamp"`
 }
-

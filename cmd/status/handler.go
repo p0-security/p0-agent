@@ -100,10 +100,7 @@ func runStatusCheck(verbose bool, configPath string) error {
 	}
 
 	fmt.Print("📄 Log file... ")
-	logValid := false
-	if cfg != nil {
-		logValid = true // Always valid since we use journalctl
-	}
+	logValid := cfg != nil // Always valid since we use journalctl
 	if logValid {
 		fmt.Println("✅ ACCESSIBLE")
 	} else {
@@ -167,7 +164,6 @@ func checkConfiguration(configPath string, logger *logrus.Logger) (*types.Config
 	return cfg, true
 }
 
-
 func checkJWTKeys(keyPath string, logger *logrus.Logger) bool {
 	if keyPath == "" {
 		logger.Debug("No key path specified")
@@ -200,7 +196,7 @@ func checkJWTKeys(keyPath string, logger *logrus.Logger) bool {
 
 func checkDirectoryPermissions(cfg *types.Config, logger *logrus.Logger) bool {
 	directories := []string{cfg.KeyPath}
-	
+
 	// No log directories to check - using journalctl
 
 	for _, dir := range directories {
@@ -227,30 +223,6 @@ func checkDirectoryPermissions(cfg *types.Config, logger *logrus.Logger) bool {
 			return false
 		}
 	}
-
-	return true
-}
-
-func checkLogFile(logPath string, logger *logrus.Logger) bool {
-	if logPath == "" {
-		logger.Debug("No log path specified, using stdout/stderr")
-		return true
-	}
-
-	logger.WithField("path", logPath).Debug("Checking log file")
-
-	if _, err := os.Stat(logPath); os.IsNotExist(err) {
-		logger.WithField("path", logPath).Error("Log file not found")
-		return false
-	}
-
-	// Since service runs as root, just check if log file is writable
-	file, err := os.OpenFile(logPath, os.O_WRONLY|os.O_APPEND, 0644)
-	if err != nil {
-		logger.WithField("path", logPath).Error("Cannot write to log file")
-		return false
-	}
-	file.Close()
 
 	return true
 }

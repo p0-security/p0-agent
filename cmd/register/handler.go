@@ -66,8 +66,8 @@ Examples:
 	cmd.Flags().StringVar(&serviceName, "service-name", "p0-ssh-agent", "Name for the systemd service")
 	cmd.Flags().BoolVar(&allowRoot, "allow-root", false, "Allow installation to run as root")
 
-	cmd.MarkFlagRequired("auth")
-	cmd.MarkFlagRequired("url")
+	_ = cmd.MarkFlagRequired("auth")
+	_ = cmd.MarkFlagRequired("url")
 
 	return cmd
 }
@@ -170,7 +170,7 @@ func sendRegistrationRequest(auth, url, hostname string, labels []string, logger
 	if err != nil {
 		return nil, fmt.Errorf("failed to send registration request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -215,7 +215,7 @@ func saveConfiguration(response *RegistrationResponse, configPath string, logger
 	if err != nil {
 		return fmt.Errorf("failed to create temporary config file: %w", err)
 	}
-	defer os.Remove(tmpFile.Name())
+	defer func() { _ = os.Remove(tmpFile.Name()) }()
 
 	configYAML := fmt.Sprintf(`# P0 SSH Agent Configuration File
 # Auto-generated from registration response
@@ -240,10 +240,12 @@ dryRun: %t
 	)
 
 	if _, err := tmpFile.WriteString(configYAML); err != nil {
-		tmpFile.Close()
+		_ = tmpFile.Close()
 		return fmt.Errorf("failed to write config to temporary file: %w", err)
 	}
-	tmpFile.Close()
+	if err := tmpFile.Close(); err != nil {
+		return fmt.Errorf("failed to write config to temporary file: %w", err)
+	}
 
 	// Copy temp file to final location using sudo
 	cmd := exec.Command("sudo", "cp", tmpFile.Name(), configPath)

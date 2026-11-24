@@ -85,7 +85,7 @@ func (c *Client) Handle(ctx context.Context, conn *jsonrpc2.Conn, req *jsonrpc2.
 	c.mu.RUnlock()
 
 	if !exists {
-		conn.ReplyWithError(ctx, req.ID, &jsonrpc2.Error{
+		_ = conn.ReplyWithError(ctx, req.ID, &jsonrpc2.Error{
 			Code:    jsonrpc2.CodeMethodNotFound,
 			Message: fmt.Sprintf("method %q not found", req.Method),
 		})
@@ -99,14 +99,14 @@ func (c *Client) Handle(ctx context.Context, conn *jsonrpc2.Conn, req *jsonrpc2.
 
 	result, err := handler(ctx, params)
 	if err != nil {
-		conn.ReplyWithError(ctx, req.ID, &jsonrpc2.Error{
+		_ = conn.ReplyWithError(ctx, req.ID, &jsonrpc2.Error{
 			Code:    jsonrpc2.CodeInternalError,
 			Message: err.Error(),
 		})
 		return
 	}
 
-	conn.Reply(ctx, req.ID, result)
+	_ = conn.Reply(ctx, req.ID, result)
 }
 
 func (c *Client) AddMethod(method string, handler MethodHandler) {
@@ -169,12 +169,12 @@ func (c *Client) Close() error {
 	defer c.mu.Unlock()
 
 	if c.conn != nil {
-		c.conn.Close()
+		_ = c.conn.Close()
 		c.conn = nil
 	}
 
 	if c.wsConn != nil {
-		c.wsConn.Close()
+		_ = c.wsConn.Close()
 		c.wsConn = nil
 	}
 

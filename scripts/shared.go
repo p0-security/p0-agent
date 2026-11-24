@@ -5,10 +5,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/sirupsen/logrus"
@@ -18,18 +16,6 @@ func isValidUsername(username string) bool {
 	pattern := `^[a-z][-a-z0-9_]*$`
 	matched, _ := regexp.MatchString(pattern, username)
 	return matched
-}
-
-func findNextAvailableUID() (int, error) {
-	const minUID, maxUID = 65536, 90000
-
-	for uid := minUID; uid <= maxUID; uid++ {
-		if _, err := user.LookupId(strconv.Itoa(uid)); err != nil {
-			return uid, nil
-		}
-	}
-
-	return 0, fmt.Errorf("no available UID found in range %d-%d", minUID, maxUID)
 }
 
 func commandExists(command string) bool {
@@ -199,7 +185,7 @@ func ExecuteScript(command string, data interface{}, dryRun bool, logger *logrus
 			"username": req.UserName,
 			"action":   req.Action,
 		}).Info("🔍 DRY-RUN: Would execute provisioning script (no actual changes made)")
-		
+
 		return ProvisioningResult{
 			Success: true,
 			Message: fmt.Sprintf("DRY-RUN: Would execute %s for user %s", command, req.UserName),
