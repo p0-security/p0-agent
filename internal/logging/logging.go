@@ -16,7 +16,7 @@ func SetupLogger(verbose bool) *logrus.Logger {
 	}
 
 	logger.SetFormatter(&logrus.TextFormatter{})
-	
+
 	// Always log to stdout - systemd/journalctl will handle log management
 	logger.SetOutput(os.Stdout)
 

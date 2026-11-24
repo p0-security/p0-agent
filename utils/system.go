@@ -77,7 +77,7 @@ func GetPublicIP(logger *logrus.Logger) string {
 			logger.WithError(err).WithField("service", service).Warn("Failed to connect to public IP service")
 			continue
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		if resp.StatusCode != http.StatusOK {
 			logger.WithFields(logrus.Fields{

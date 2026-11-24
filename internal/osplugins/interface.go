@@ -4,7 +4,7 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-// OSPlugin defines the interface for operating system specific implementations
+// OSPlugin defines the interface for operating system specific implementations.
 type OSPlugin interface {
 	// GetName returns the name of the OS plugin (e.g., "nixos", "linux")
 	GetName() string
@@ -40,7 +40,7 @@ type OSPlugin interface {
 	DisplayUninstallationSuccess(hasErrors bool, errors []error)
 }
 
-// InstallConfig contains parameters needed for installation
+// InstallConfig contains parameters needed for installation.
 type InstallConfig struct {
 	ServiceName    string
 	ExecutablePath string

@@ -12,7 +12,7 @@ import (
 
 func LoadWithOverrides(configPath string, flagOverrides map[string]interface{}) (*types.Config, error) {
 	v := viper.New()
-	
+
 	if configPath != "" {
 		v.SetConfigFile(configPath)
 	} else {
@@ -27,19 +27,19 @@ func LoadWithOverrides(configPath string, flagOverrides map[string]interface{}) 
 			v.AddConfigPath("/etc/p0")
 		}
 	}
-	
+
 	v.SetEnvPrefix("P0_SSH_AGENT")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
-	
+
 	setDefaults(v)
-	
+
 	if err := v.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
 			return nil, fmt.Errorf("error reading config file: %w", err)
 		}
 	}
-	
+
 	for key, value := range flagOverrides {
 		switch val := value.(type) {
 		case string:
@@ -64,16 +64,16 @@ func LoadWithOverrides(configPath string, flagOverrides map[string]interface{}) 
 			}
 		}
 	}
-	
+
 	config := &types.Config{}
 	if err := v.Unmarshal(config); err != nil {
 		return nil, fmt.Errorf("error unmarshaling config: %w", err)
 	}
-	
+
 	if err := validateConfig(config); err != nil {
 		return nil, fmt.Errorf("config validation failed: %w", err)
 	}
-	
+
 	return config, nil
 }
 
@@ -94,36 +94,35 @@ func validateConfig(config *types.Config) error {
 	if config.TunnelHost == "" {
 		return fmt.Errorf("tunnelHost is required")
 	}
-	
+
 	u, err := url.Parse(config.TunnelHost)
 	if err != nil {
 		return fmt.Errorf("invalid tunnelHost URL: %w", err)
 	}
-	
+
 	if u.Scheme != "ws" && u.Scheme != "wss" {
 		return fmt.Errorf("tunnelHost URL must use ws:// or wss:// scheme, got %q", u.Scheme)
 	}
-	
+
 	if u.Host == "" {
 		return fmt.Errorf("tunnelHost URL must include a host")
 	}
-	
+
 	if config.KeyPath == "" {
 		return fmt.Errorf("keyPath is required")
 	}
-	
-	
+
 	if config.HeartbeatIntervalSeconds <= 0 {
 		return fmt.Errorf("heartbeatIntervalSeconds must be greater than 0")
 	}
-	
+
 	if config.OrgID == "" {
 		return fmt.Errorf("orgId is required")
 	}
-	
+
 	if config.HostID == "" {
 		return fmt.Errorf("hostId is required")
 	}
-	
+
 	return nil
 }

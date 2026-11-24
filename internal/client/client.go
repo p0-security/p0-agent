@@ -19,7 +19,7 @@ import (
 	"p0-ssh-agent/types"
 )
 
-// AuthenticationError represents an authentication failure that should cause immediate exit
+// AuthenticationError represents an authentication failure that should cause immediate exit.
 type AuthenticationError struct {
 	StatusCode int
 	Message    string
@@ -30,8 +30,8 @@ func (e *AuthenticationError) Error() string {
 }
 
 const (
-	DefaultBackoffStart   = 1 * time.Second
-	DefaultBackoffMax     = 30 * time.Second
+	DefaultBackoffStart = 1 * time.Second
+	DefaultBackoffMax   = 30 * time.Second
 )
 
 type Client struct {
@@ -175,25 +175,26 @@ func (c *Client) connectOnce() error {
 				"headers":     resp.Header,
 			}).Error("WebSocket handshake failed with HTTP response")
 
-			if resp.StatusCode == 401 {
+			switch resp.StatusCode {
+			case 401:
 				c.logger.Error("🔐 Authentication failed - JWT token rejected by server")
 				c.logger.Error("💡 Check: 1) Client ID is registered 2) JWT key is correct 3) Token not expired")
 				c.logger.Error("💀 Exiting to let systemd handle restart rate limiting")
-				
+
 				return &AuthenticationError{
 					StatusCode: 401,
 					Message:    "authentication failed - JWT token rejected by server",
 				}
-			} else if resp.StatusCode == 403 {
+			case 403:
 				c.logger.Error("🚫 Forbidden - Client ID may not be authorized")
 				c.logger.Error("💡 Check: Client ID is registered and authorized for this environment")
 				c.logger.Error("💀 Exiting to let systemd handle restart rate limiting")
-				
+
 				return &AuthenticationError{
 					StatusCode: 403,
 					Message:    "forbidden - client ID may not be authorized",
 				}
-			} else if resp.StatusCode == 404 {
+			case 404:
 				c.logger.Error("🔍 Not Found - Check WebSocket endpoint path")
 			}
 
@@ -210,7 +211,7 @@ func (c *Client) connectOnce() error {
 	c.logger.Info("WebSocket connection established, connecting JSON-RPC client")
 
 	if err := c.rpcClient.ConnectWebSocketWithContext(c.ctx, conn); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return fmt.Errorf("failed to connect JSON-RPC client: %w", err)
 	}
 
@@ -417,7 +418,9 @@ func (c *Client) forceReconnect() {
 
 	c.connMu.Lock()
 	if c.conn != nil {
-		c.conn.Close()
+		if err := c.conn.Close(); err != nil {
+			c.logger.WithError(err).Debug("Error closing WebSocket connection during reconnect")
+		}
 		c.conn = nil
 	}
 	c.connMu.Unlock()
@@ -441,7 +444,6 @@ func (c *Client) forceReconnect() {
 		}
 	}()
 }
-
 
 func (c *Client) GetLastHeartbeat() time.Time {
 	c.heartbeatMu.RLock()
@@ -474,4 +476,3 @@ func (c *Client) IsConnectionHealthy() bool {
 
 	return healthy
 }
-

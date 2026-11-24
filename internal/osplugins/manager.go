@@ -13,14 +13,14 @@ var (
 	loaded   = false
 )
 
-// Register adds an OS plugin to the registry
+// Register adds an OS plugin to the registry.
 func Register(plugin OSPlugin) {
 	mutex.Lock()
 	defer mutex.Unlock()
 	registry[plugin.GetName()] = plugin
 }
 
-// LoadPlugins dynamically loads plugins based on OS detection
+// LoadPlugins dynamically loads plugins based on OS detection.
 func LoadPlugins(logger *logrus.Logger) error {
 	mutex.Lock()
 	defer mutex.Unlock()
@@ -47,7 +47,7 @@ func LoadPlugins(logger *logrus.Logger) error {
 	return nil
 }
 
-// GetPlugin returns the appropriate OS plugin for the current system
+// GetPlugin returns the appropriate OS plugin for the current system.
 func GetPlugin(logger *logrus.Logger) (OSPlugin, error) {
 	// Ensure plugins are loaded
 	if err := LoadPlugins(logger); err != nil {
@@ -73,7 +73,7 @@ func GetPlugin(logger *logrus.Logger) (OSPlugin, error) {
 	return nil, fmt.Errorf("no OS plugins found in registry")
 }
 
-// ListPlugins returns all registered plugins
+// ListPlugins returns all registered plugins.
 func ListPlugins() []string {
 	mutex.RLock()
 	defer mutex.RUnlock()
@@ -85,7 +85,7 @@ func ListPlugins() []string {
 	return plugins
 }
 
-// GetPluginByName returns a specific plugin by name
+// GetPluginByName returns a specific plugin by name.
 func GetPluginByName(name string) (OSPlugin, error) {
 	mutex.RLock()
 	defer mutex.RUnlock()

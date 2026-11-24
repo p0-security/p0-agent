@@ -30,7 +30,7 @@ This command allows you to test user provisioning, SSH key management, and sudo 
 without needing a full P0 backend connection.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runCommand(
-				*verbose, *configPath,
+				*verbose,
 				command, userName, action, requestID, publicKey, sudo, dryRun,
 			)
 		},
@@ -44,14 +44,14 @@ without needing a full P0 backend connection.`,
 	cmd.Flags().BoolVar(&sudo, "sudo", false, "Grant sudo access")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Log commands but don't execute them (safe testing mode)")
 
-	cmd.MarkFlagRequired("command")
-	cmd.MarkFlagRequired("username")
+	_ = cmd.MarkFlagRequired("command")
+	_ = cmd.MarkFlagRequired("username")
 
 	return cmd
 }
 
 func runCommand(
-	verbose bool, configPath string,
+	verbose bool,
 	command, userName, action, requestID, publicKey string, sudo, dryRun bool,
 ) error {
 	logger := logrus.New()

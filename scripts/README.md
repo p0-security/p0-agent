@@ -201,7 +201,6 @@ if !sudoResult.Success {
 The `shared.go` file contains common utility functions used across all provisioning operations:
 
 - **`isValidUsername()`** - Validates username format against P0 requirements
-- **`findNextAvailableUID()`** - Finds available UID in range 65536-90000
 - **`commandExists()`** - Checks if system commands are available
 - **`ensureContentInFile()`** - Adds content to files with proper permissions
 - **`removeContentFromFile()`** - Removes content based on RequestID tracking

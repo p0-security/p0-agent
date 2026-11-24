@@ -14,12 +14,12 @@ import (
 
 func NewJWTCommand(verbose *bool, configPath *string) *cobra.Command {
 	var (
-		keyPath     string
-		clientID    string
-		orgID       string
-		hostID      string
-		tunnelID    string
-		expiration  string
+		keyPath    string
+		clientID   string
+		orgID      string
+		hostID     string
+		tunnelID   string
+		expiration string
 	)
 
 	cmd := &cobra.Command{
@@ -77,18 +77,18 @@ func runJWT(verbose bool, configPath, keyPath, clientID, orgID, hostID, tunnelID
 	} else {
 		finalOrgID := orgID
 		finalHostID := hostID
-		
+
 		if finalOrgID == "" && cfg != nil {
 			finalOrgID = cfg.OrgID
 		}
 		if finalHostID == "" && cfg != nil {
 			finalHostID = cfg.HostID
 		}
-		
+
 		if finalOrgID == "" || finalHostID == "" {
 			return fmt.Errorf("either --client-id or both --org-id and --host-id must be provided")
 		}
-		
+
 		finalClientID = finalOrgID + ":" + finalHostID + ":ssh"
 	}
 

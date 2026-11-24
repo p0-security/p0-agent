@@ -1,12 +1,12 @@
 package scripts
 
 type ProvisioningRequest struct {
-	UserName     string `json:"userName"`
-	Action       string `json:"action"`
-	RequestID    string `json:"requestId"`
-	PublicKey    string `json:"publicKey,omitempty"`
-	CAPublicKey  string `json:"caPublicKey,omitempty"`
-	Sudo         bool   `json:"sudo,omitempty"`
+	UserName    string `json:"userName"`
+	Action      string `json:"action"`
+	RequestID   string `json:"requestId"`
+	PublicKey   string `json:"publicKey,omitempty"`
+	CAPublicKey string `json:"caPublicKey,omitempty"`
+	Sudo        bool   `json:"sudo,omitempty"`
 }
 
 type ProvisioningResult struct {

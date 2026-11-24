@@ -69,18 +69,19 @@ func runUninstall(verbose bool, configPath string, serviceName string, force boo
 		fmt.Printf("- Systemd service (%s)\n", serviceName)
 		fmt.Printf("- Configuration directory (/etc/p0-ssh-agent/)\n")
 		fmt.Printf("- Log files and keys\n")
-		
+
 		// Show OS-specific binary paths
 		installDirs := osPlugin.GetInstallDirectories()
 		for _, dir := range installDirs {
 			fmt.Printf("- System binary (%s/p0-ssh-agent)\n", dir)
 		}
 		fmt.Printf("\n")
-		
+
 		fmt.Printf("Are you sure you want to continue? (y/N): ")
 
 		var response string
-		fmt.Scanln(&response)
+		// An empty or unreadable answer leaves response empty, which cancels.
+		_, _ = fmt.Scanln(&response)
 		if response != "y" && response != "Y" && response != "yes" && response != "YES" {
 			fmt.Println("❌ Uninstall cancelled")
 			return nil
@@ -118,5 +119,3 @@ func runUninstall(verbose bool, configPath string, serviceName string, force boo
 	osPlugin.DisplayUninstallationSuccess(false, nil)
 	return nil
 }
-
-

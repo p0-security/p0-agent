@@ -9,7 +9,7 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-// CreateUser creates a user dynamically for JIT access with configurable shell path
+// CreateUser creates a user dynamically for JIT access with configurable shell path.
 func CreateUser(username string, shellPath string, logger *logrus.Logger) error {
 	logger.WithField("user", username).Info("Creating JIT user")
 
@@ -41,7 +41,7 @@ func CreateUser(username string, shellPath string, logger *logrus.Logger) error 
 	return nil
 }
 
-// RemoveUser removes a dynamically created user
+// RemoveUser removes a dynamically created user.
 func RemoveUser(username string, logger *logrus.Logger) error {
 	logger.WithField("user", username).Info("Removing JIT user")
 
@@ -49,7 +49,7 @@ func RemoveUser(username string, logger *logrus.Logger) error {
 	cmd := exec.Command("id", username)
 	if cmd.Run() != nil {
 		logger.WithField("user", username).Info("User does not exist, nothing to remove")
-		return nil
+		return nil //nolint:nilerr // id failing means the user is already gone.
 	}
 
 	// Remove user with userdel
@@ -71,7 +71,7 @@ func findNextAvailableUID() (int, error) {
 
 	for uid := minUID; uid <= maxUID; uid++ {
 		if _, err := user.LookupId(strconv.Itoa(uid)); err != nil {
-			return uid, nil
+			return uid, nil //nolint:nilerr // A failed lookup means the UID is free.
 		}
 	}
 

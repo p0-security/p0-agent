@@ -12,12 +12,12 @@ import (
 
 type NixOSPlugin struct{}
 
-// NewNixOSPlugin creates a new NixOS plugin instance
+// NewNixOSPlugin creates a new NixOS plugin instance.
 func NewNixOSPlugin() *NixOSPlugin {
 	return &NixOSPlugin{}
 }
 
-// getNixOSShellPath detects and returns the appropriate shell path for NixOS
+// getNixOSShellPath detects and returns the appropriate shell path for NixOS.
 func (p *NixOSPlugin) getNixOSShellPath() string {
 	return "/run/current-system/sw/bin/bash"
 }
@@ -30,7 +30,7 @@ func (p *NixOSPlugin) GetName() string {
 	return "nixos"
 }
 
-// Detect checks if this is a NixOS system
+// Detect checks if this is a NixOS system.
 func (p *NixOSPlugin) Detect() bool {
 	// Check for NixOS-specific files/directories
 	if _, err := os.Stat("/etc/nixos"); err == nil {
@@ -57,7 +57,7 @@ func (p *NixOSPlugin) GetInstallDirectories() []string {
 
 func (p *NixOSPlugin) CreateSystemdService(serviceName, executablePath, configPath string, logger *logrus.Logger) error {
 	logger.Info("🐧 NixOS detected - generating configuration snippet instead of direct service creation")
-	return p.generateNixOSServiceConfig(serviceName, executablePath, configPath, logger)
+	return p.generateNixOSServiceConfig(executablePath, configPath, logger)
 }
 
 func (p *NixOSPlugin) GetConfigDirectory() string {
@@ -93,7 +93,7 @@ func (p *NixOSPlugin) SetupDirectories(dirs []string, owner string, logger *logr
 	return nil
 }
 
-func (p *NixOSPlugin) generateNixOSServiceConfig(serviceName, executablePath, configPath string, logger *logrus.Logger) error {
+func (p *NixOSPlugin) generateNixOSServiceConfig(executablePath, configPath string, logger *logrus.Logger) error {
 	moduleDestPath := "/etc/nixos/modules/jit/p0-ssh-agent.nix"
 
 	moduleContent := p.generateNixOSModule(executablePath, configPath)
@@ -203,7 +203,7 @@ func (p *NixOSPlugin) installNixOSModuleDirectly(moduleContent, destPath string,
 	}
 
 	// Clean up temporary file
-	os.Remove(tempPath)
+	_ = os.Remove(tempPath)
 
 	logger.WithField("module_path", destPath).Info("✅ NixOS module installed successfully")
 	return nil
