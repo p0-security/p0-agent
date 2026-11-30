@@ -6,10 +6,6 @@ type ProvisioningRequest struct {
 	RequestID   string `json:"requestId"`
 	CAPublicKey string `json:"caPublicKey,omitempty"`
 	Sudo        bool   `json:"sudo,omitempty"`
-	// RunAsUser, on provisionCAKeys and provisionSudo grants, is the account
-	// the requester may switch to. The grant line forces `sudo -iu <user>`
-	// and the sudoers rule allows switching only to that user.
-	RunAsUser string `json:"runAsUser,omitempty"`
 }
 
 type ProvisioningResult struct {

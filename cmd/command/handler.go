@@ -18,7 +18,6 @@ func NewCommandCommand(verbose *bool, configPath *string) *cobra.Command {
 		action      string
 		requestID   string
 		caPublicKey string
-		runAsUser   string
 		sudo        bool
 		dryRun      bool
 	)
@@ -32,7 +31,7 @@ without needing a full P0 backend connection.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runCommand(
 				*verbose,
-				command, userName, action, requestID, caPublicKey, runAsUser, sudo, dryRun,
+				command, userName, action, requestID, caPublicKey, sudo, dryRun,
 			)
 		},
 	}
@@ -42,7 +41,6 @@ without needing a full P0 backend connection.`,
 	cmd.Flags().StringVar(&action, "action", "grant", "Action to perform (grant or revoke)")
 	cmd.Flags().StringVar(&requestID, "request-id", "", "Request ID for tracking (auto-generated if empty)")
 	cmd.Flags().StringVar(&caPublicKey, "ca-public-key", "", "CA public key for provisionCAKeys grants")
-	cmd.Flags().StringVar(&runAsUser, "run-as", "", "Run-as user for provisionCAKeys and provisionSudo grants")
 	cmd.Flags().BoolVar(&sudo, "sudo", false, "Grant sudo access")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Log commands but don't execute them (safe testing mode)")
 
@@ -54,7 +52,7 @@ without needing a full P0 backend connection.`,
 
 func runCommand(
 	verbose bool,
-	command, userName, action, requestID, caPublicKey, runAsUser string, sudo, dryRun bool,
+	command, userName, action, requestID, caPublicKey string, sudo, dryRun bool,
 ) error {
 	logger := logrus.New()
 	if verbose {
@@ -83,7 +81,6 @@ func runCommand(
 		RequestID:   requestID,
 		CAPublicKey: caPublicKey,
 		Sudo:        sudo,
-		RunAsUser:   runAsUser,
 	}
 
 	fmt.Println("📋 Provisioning Request:")

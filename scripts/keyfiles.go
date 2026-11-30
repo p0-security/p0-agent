@@ -31,28 +31,15 @@ type p0Entry struct {
 	requestID string
 	// caKey is the CA public key, "<type> <base64>[ comment]".
 	caKey string
-	// runAsUser, when set, puts a forced `sudo -iu <user>` on the line.
-	runAsUser string
-}
-
-// options is the line's option list. The request id and run-as user are
-// validated before they get here, so neither needs escaping inside quotes.
-func (e p0Entry) options() string {
-	opts := fmt.Sprintf("cert-authority,principals=%q", e.requestID)
-	if e.runAsUser != "" {
-		opts += fmt.Sprintf(",command=%q", runAsCommand(e.runAsUser))
-	}
-	return opts
 }
 
 func (e p0Entry) String() string {
-	return fmt.Sprintf("%s\n%s %s\n", requestComment(e.requestID), e.options(), e.caKey)
+	return fmt.Sprintf("%s\ncert-authority,principals=%q %s\n", requestComment(e.requestID), e.requestID, e.caKey)
 }
 
 // parseP0Entries returns the P0 entries in a key file. A P0 entry is a
 // request comment followed by a cert-authority line whose only principal is
-// that request id, optionally with a run-as forced command. Every other line
-// is not P0's.
+// that request id. Every other line is not P0's.
 func parseP0Entries(content string) []p0Entry {
 	lines := strings.Split(content, "\n")
 	var entries []p0Entry
@@ -61,35 +48,14 @@ func parseP0Entries(content string) []p0Entry {
 		if !ok || validateRequestID(requestID) != nil {
 			continue
 		}
-		e, ok := parseP0Line(requestID, lines[i+1])
-		if !ok {
+		caKey, ok := strings.CutPrefix(lines[i+1], fmt.Sprintf("cert-authority,principals=%q ", requestID))
+		if !ok || caKey == "" {
 			continue
 		}
-		entries = append(entries, e)
+		entries = append(entries, p0Entry{requestID: requestID, caKey: caKey})
 		i++
 	}
 	return entries
-}
-
-func parseP0Line(requestID, line string) (p0Entry, bool) {
-	rest, ok := strings.CutPrefix(line, fmt.Sprintf("cert-authority,principals=%q", requestID))
-	if !ok {
-		return p0Entry{}, false
-	}
-	e := p0Entry{requestID: requestID}
-	if after, ok := strings.CutPrefix(rest, `,command="`+runAsCommand("")); ok {
-		name, key, ok := strings.Cut(after, `" `)
-		if !ok || validateRunAsUser(name) != nil {
-			return p0Entry{}, false
-		}
-		e.runAsUser, rest = name, " "+key
-	}
-	caKey, ok := strings.CutPrefix(rest, " ")
-	if !ok || caKey == "" {
-		return p0Entry{}, false
-	}
-	e.caKey = caKey
-	return e, true
 }
 
 // sameKey compares the type and key material of two public keys, ignoring

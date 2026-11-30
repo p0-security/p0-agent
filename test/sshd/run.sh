@@ -5,13 +5,11 @@
 #   docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 /src/test/sshd/run.sh /src/dist/p0-ssh-agent
 #
 # Cases: a login with the request's certificate, a refusal for another
-# request id, a plain ssh login with a run-as certificate that lands as the
-# run-as user, and a refusal after revoke.
+# request id, and a refusal after revoke.
 set -euo pipefail
 
 agent=$1
 user=alice
-run_as=deploy
 work=$(mktemp -d)
 
 fail() {
@@ -72,9 +70,6 @@ ssh-keygen -q -t ed25519 -N '' -f "$work/user"
 ca_key=$(cat "$work/ca.pub")
 cert granted req-granted
 cert other req-other
-cert runas req-runas
-
-useradd -m -s /bin/bash "$run_as"
 
 agent_cmd --command provisionUser --request-id req-granted
 agent_cmd --command provisionCAKeys --request-id req-granted --ca-public-key "$ca_key"
@@ -84,13 +79,6 @@ echo "PASS: login with the request's certificate"
 
 if login other true; then fail "login with another request's certificate"; fi
 echo "PASS: refusal for another request id"
-
-agent_cmd --command provisionCAKeys --request-id req-runas --ca-public-key "$ca_key" --run-as "$run_as"
-agent_cmd --command provisionSudo --request-id req-runas --run-as "$run_as"
-# No remote command: the forced command on the grant line starts the run-as
-# user's login shell, which reads its commands from stdin.
-[ "$(echo 'id -un' | login runas)" = "$run_as" ] || fail "run-as login"
-echo "PASS: run-as login lands as $run_as"
 
 agent_cmd --command provisionSession --action revoke --request-id req-granted
 agent_cmd --command provisionCAKeys --action revoke --request-id req-granted
