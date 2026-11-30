@@ -23,10 +23,9 @@ func (n Node) ProvisionSudo(req ProvisioningRequest, logger *logrus.Logger) Prov
 		"action":     req.Action,
 		"request_id": req.RequestID,
 		"sudo":       req.Sudo,
-		"run_as":     req.RunAsUser,
 	}).Info("⚡ Provisioning sudo access")
 
-	if !req.Sudo && req.RunAsUser == "" && req.Action == "grant" {
+	if !req.Sudo && req.Action == "grant" {
 		return ProvisioningResult{
 			Success: true,
 			Message: "Sudo access not requested, skipping sudo provisioning",
@@ -41,18 +40,7 @@ func (n Node) ProvisionSudo(req ProvisioningRequest, logger *logrus.Logger) Prov
 
 	switch req.Action {
 	case "grant":
-		// Full sudo already covers switching to any user. Otherwise the rule
-		// allows switching only to the run-as user, with no -g.
-		if req.RunAsUser != "" {
-			if err := n.checkRunAsUser(req.RunAsUser); err != nil {
-				return failure(err.Error())
-			}
-		}
-		runAs := "ALL"
-		if !req.Sudo {
-			runAs = req.RunAsUser
-		}
-		rule := fmt.Sprintf("%s ALL=(%s) NOPASSWD: ALL", req.UserName, runAs)
+		rule := fmt.Sprintf("%s ALL=(ALL) NOPASSWD: ALL", req.UserName)
 		if err := n.grantSudo(req.RequestID, rule); err != nil {
 			return failure(err.Error())
 		}

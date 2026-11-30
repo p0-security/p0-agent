@@ -17,7 +17,6 @@ func (n Node) ProvisionCAKeys(req ProvisioningRequest, logger *logrus.Logger) Pr
 		"action":     req.Action,
 		"request_id": req.RequestID,
 		"has_ca_key": req.CAPublicKey != "" && req.CAPublicKey != "N/A",
-		"run_as":     req.RunAsUser,
 	}).Info("🔐 Provisioning CA keys")
 
 	if !isValidUsername(req.UserName) {
@@ -41,18 +40,13 @@ func (n Node) grantCAKey(req ProvisioningRequest, logger *logrus.Logger) Provisi
 	if err := validateCAKeyLine(req.CAPublicKey); err != nil {
 		return failure(err.Error())
 	}
-	if req.RunAsUser != "" {
-		if err := n.checkRunAsUser(req.RunAsUser); err != nil {
-			return failure(err.Error())
-		}
-	}
 
 	u, err := n.LookupUser(req.UserName)
 	if err != nil {
 		return failure(fmt.Sprintf("user %s not found: %v", req.UserName, err))
 	}
 
-	add := p0Entry{requestID: req.RequestID, caKey: req.CAPublicKey, runAsUser: req.RunAsUser}
+	add := p0Entry{requestID: req.RequestID, caKey: req.CAPublicKey}
 	keep := func(e p0Entry) bool {
 		return e.requestID != req.RequestID && sameKey(e.caKey, req.CAPublicKey)
 	}
